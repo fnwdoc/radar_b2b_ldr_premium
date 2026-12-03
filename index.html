@@ -501,7 +501,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
-<body class="">
+<body>
 
   <header class="topbar">
     <div class="brand-left">
@@ -568,7 +568,7 @@
     </aside>
 
     <!-- ZONE 2: RADAR + PRIORITY TRAY + MARKETING MINI-MODAL -->
-    <section class="radar-deck" id="radarDeckBox" style="">
+    <section class="radar-deck" id="radarDeckBox">
       <div class="deck-head">
         <div class="deck-title">
           <h2 id="deckOfferTitle">Radar Fixo de Sinais</h2>
@@ -887,18 +887,22 @@
       return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     }
 
+    function safeGetLS(k) { try { return localStorage.getItem(k); } catch(e) { return null; } }
+    function safeSetLS(k, v) { try { localStorage.setItem(k, v); } catch(e) {} }
+    function safeDelLS(k) { try { localStorage.removeItem(k); } catch(e) {} }
+
     function initApp() {
-      setTheme(localStorage.getItem('fnw_radar_theme') || 'fnw', false);
-      setPalette(localStorage.getItem('fnw_radar_palette') || 'azul', false);
-      setScale(localStorage.getItem('fnw_radar_scale') || 'md', false);
+      setTheme(safeGetLS('fnw_radar_theme') || 'fnw', false);
+      setPalette(safeGetLS('fnw_radar_palette') || 'azul', false);
+      setScale(safeGetLS('fnw_radar_scale') || 'md', false);
       if (!IS_CLIENT_EXPORT) {
         try {
-          const savedPix = JSON.parse(localStorage.getItem(LS_PIX_KEY) || 'null');
+          const savedPix = JSON.parse(safeGetLS(LS_PIX_KEY) || 'null');
           if (savedPix && typeof savedPix === 'object') PIX_CONFIG = { ...PIX_CONFIG, ...savedPix };
         } catch(e){}
       }
       try {
-        const savedOffers = JSON.parse(localStorage.getItem(LS_CATALOG_KEY) || 'null');
+        const savedOffers = JSON.parse(safeGetLS(LS_CATALOG_KEY) || 'null');
         if (Array.isArray(savedOffers) && savedOffers.length && CATALOG.offers.length === 0) {
           CATALOG.offers = savedOffers;
         }
@@ -915,12 +919,12 @@
       if (!deck) return;
       if (px === null) {
         deck.style.removeProperty('--viewport-h');
-        if (persist) localStorage.removeItem('fnw_radar_vp_height');
+        if (persist) safeDelLS('fnw_radar_vp_height');
       } else {
         const maxH = Math.max(460, Math.round((window.innerHeight || 900) * 0.78));
         const clamped = Math.max(220, Math.min(maxH, Math.round(px)));
         deck.style.setProperty('--viewport-h', clamped + 'px');
-        if (persist) localStorage.setItem('fnw_radar_vp_height', String(clamped));
+        if (persist) safeSetLS('fnw_radar_vp_height', String(clamped));
       }
       if (leafletMap && centerViewMode === 'map') {
         try { leafletMap.invalidateSize(); } catch(e){}
@@ -931,7 +935,7 @@
       const handle = document.getElementById('viewportResizer');
       const deck = document.getElementById('radarDeckBox');
       if (!handle || !deck) return;
-      const savedH = parseInt(localStorage.getItem('fnw_radar_vp_height') || '', 10);
+      const savedH = parseInt(safeGetLS('fnw_radar_vp_height') || '', 10);
       if (!isNaN(savedH) && savedH >= 220) applyViewportHeight(savedH, false);
 
       let startY = 0, startH = 0, active = false;
@@ -970,11 +974,11 @@
     }
 
     function persistLoadedOffers() {
-      try { localStorage.setItem(LS_CATALOG_KEY, JSON.stringify(CATALOG.offers)); } catch(e){}
+      safeSetLS(LS_CATALOG_KEY, JSON.stringify(CATALOG.offers));
     }
 
     function clearSavedLocalCatalog() {
-      localStorage.removeItem(LS_CATALOG_KEY);
+      safeDelLS(LS_CATALOG_KEY);
       CATALOG = JSON.parse(JSON.stringify(RAW_CATALOG));
       activeOfferId = null; selectedId = null; unlockedVaults = {}; auditOpenedIds.clear();
       priorities = {}; priorityOrderByOffer = {}; courtesyByOffer = {}; mapFitOfferId = null;
@@ -982,12 +986,12 @@
       showToast('Radar limpo! Aguardando novo lote (.json).');
     }
 
-    function setTheme(t, p = true) { document.documentElement.setAttribute('data-theme', t); document.getElementById('themeSelect').value = t; if (p) localStorage.setItem('fnw_radar_theme', t); }
-    function setPalette(pal, p = true) { document.documentElement.setAttribute('data-palette', pal); document.getElementById('paletteSelect').value = pal; if (p) localStorage.setItem('fnw_radar_palette', pal); }
+    function setTheme(t, p = true) { document.documentElement.setAttribute('data-theme', t); document.getElementById('themeSelect').value = t; if (p) safeSetLS('fnw_radar_theme', t); }
+    function setPalette(pal, p = true) { document.documentElement.setAttribute('data-palette', pal); document.getElementById('paletteSelect').value = pal; if (p) safeSetLS('fnw_radar_palette', pal); }
     function setScale(s, p = true) {
       document.documentElement.setAttribute('data-scale', s);
       document.querySelectorAll('[data-scale-btn]').forEach(b => b.classList.toggle('active', b.getAttribute('data-scale-btn') === s));
-      if (p) localStorage.setItem('fnw_radar_scale', s);
+      if (p) safeSetLS('fnw_radar_scale', s);
     }
     function setLayoutMode(m) {
       const r = m === 'reading';
@@ -1444,16 +1448,15 @@
       if (!leafletMap) {
         leafletMap = L.map(container, { zoomControl: true }).setView([-23.5505, -46.6333], 11);
         let fallbackActive = false;
-        const primaryTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
-          subdomains: 'abcd',
-          maxZoom: 20
+        const primaryTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri &copy; OpenStreetMap',
+          maxZoom: 19
         }).addTo(leafletMap);
         primaryTiles.on('tileerror', () => {
           if (fallbackActive) return;
           fallbackActive = true;
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-            attribution: '&copy; Esri &copy; OpenStreetMap',
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap',
             maxZoom: 19
           }).addTo(leafletMap);
         });
